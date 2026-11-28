@@ -84,7 +84,7 @@ class StockCertificate:
 
 class UserManager:
     def __init__(self):
-        self.__db = Database()
+        self.__db = Database() # set up database connection
 
     def addUser(self, name: str, email: str, passwordHash: str):
         self.__db.cursor.execute("INSERT INTO User (username, email, passwordHash) VALUES (?, ?, ?);", (name, email, passwordHash))
@@ -93,7 +93,7 @@ class UserManager:
     def getUser(self, name: str):
         self.__db.cursor.execute("SELECT userId, username, email, passwordHash FROM User WHERE username = ?;", (name,))
         user = self.__db.cursor.fetchone()
-        if user is None:
+        if user is None: # if user was not found
             return None
         return User(int(user[0]), str(user[1]), str(user[2]), str(user[3]))
 

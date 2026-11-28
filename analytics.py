@@ -12,7 +12,8 @@ def calculateWeightedAverageReturn(certificates: list[StockCertificate]):
     totalProfit = 0
     totalInvestment = 0
 
-    for c in certificates:
+    for c in certificates: # O(N), N - number of certificates
+        # calculates profit and investment from the certificate
         totalInvestment += c.getPurchasePrice()
         if c.getStatus() == "CLOSED":
             totalProfit += c.getSalePrice()
@@ -27,9 +28,9 @@ def calculateDailyPortfolioValue(certificates: list[StockCertificate]):
     stockManager = StockManager()
     value: dict[date, float] = {}
 
-    for c in certificates:
+    for c in certificates: # O(N), N - number of certificates
         prices = stockManager.getPrices(c.getStockId(), "1year")
-        for p in prices:
+        for p in prices: # O(M), M - number of days covered (365)
             after = p.getTimestamp() >= c.getPurchaseTimestamp()
             before = c.getStatus() == "OPEN" or p.getTimestamp() <= c.getSaleTimestamp()
             if not after or not before:
@@ -37,12 +38,13 @@ def calculateDailyPortfolioValue(certificates: list[StockCertificate]):
             day = datetime.fromtimestamp(p.getTimestamp()).date()
             if day not in value:
                 value[day] = 0
-            value[day] += p.getPrice() * c.getQuantity()
+            # add value of the certificate that day
+            value[day] += p.getPrice() * c.getQuantity() 
 
     stockManager.closeDB()
 
     valueTimestamps = []
-    for d in value:
+    for d in value: # dict to list
         timestamp = int(datetime.combine(d, datetime.min.time()).timestamp())
         valueTimestamps.append({"timestamp": timestamp, "value": round(value[d], 2)})
 
@@ -53,19 +55,19 @@ def calculateDailyReturns(certificates: list[StockCertificate]):
     value: dict[date, float] = {}
     cashFlow: dict[date, float] = {}
 
-    for c in certificates:
+    for c in certificates: # O(N), N - number of certificates
         prices = stockManager.getPrices(c.getStockId(), "1year")
         purchaseDay = datetime.fromtimestamp(c.getPurchaseTimestamp()).date()
         if purchaseDay not in cashFlow:
             cashFlow[purchaseDay] = 0
-        cashFlow[purchaseDay] += c.getPurchasePrice()
+        cashFlow[purchaseDay] += c.getPurchasePrice() # spent cash
 
         saleDay = date.today() + timedelta(days=10)
         if c.getStatus() == "CLOSED":
             saleDay = datetime.fromtimestamp(c.getSaleTimestamp()).date()
             if saleDay not in cashFlow:
                 cashFlow[saleDay] = 0
-            cashFlow[saleDay] -= c.getSalePrice()
+            cashFlow[saleDay] -= c.getSalePrice() # earned cash
 
         for p in prices:
             day = datetime.fromtimestamp(p.getTimestamp()).date()
@@ -75,18 +77,19 @@ def calculateDailyReturns(certificates: list[StockCertificate]):
                 continue
             if day not in value:
                 value[day] = 0
+            # add the value of the certificate
             value[day] += p.getPrice() * c.getQuantity()
 
     stockManager.closeDB()
 
     valueTimestamps = []
-    for d in sorted(value)[1:]:
+    for d in sorted(value)[1:]: # list days when there where any certificates open
         timestamp = int(datetime.combine(d, datetime.min.time()).timestamp())
         if d not in cashFlow:
             cashFlow[d] = 0
         valueTimestamps.append({"timestamp": timestamp, "value": value[d], "cashFlow": cashFlow[d]})
 
-    returnTimestamps = []
+    returnTimestamps = [] # daily values to daily returns
     for i in range(len(valueTimestamps)):
         if i == 0:
             continue
@@ -99,7 +102,7 @@ def calculateVolatility(certificates: list[StockCertificate]):
     dailyReturns = calculateDailyReturns(certificates)
     if len(dailyReturns) <= 1:
         return 0
-    volatility = stdev([x["value"] for x in dailyReturns]) * sqrt(252)
+    volatility = stdev([x["value"] for x in dailyReturns]) * sqrt(252) # volatility formula
     return round(volatility, 2)
 
 def calculateSharpeRatio(certificates: list[StockCertificate]):
@@ -114,55 +117,54 @@ def calculateSharpeRatio(certificates: list[StockCertificate]):
     standardDeviation = stdev([x["value"] for x in dailyReturns])
     if standardDeviation == 0:
         return 0
-    sharpeRatio = sum / len(dailyReturns) / standardDeviation * sqrt(252)
+    sharpeRatio = sum / len(dailyReturns) / standardDeviation * sqrt(252) # sharpe ratio formula
     return round(sharpeRatio, 2)
 
 def calculateDailyNetCash(certificates: list[StockCertificate]):
-    netCashDiff: dict[date, float] = {}
+    netCashDiff: dict[date, float] = {} # prefix sum dict
 
-    if len(certificates) == 0:
+    if len(certificates) == 0: # handles exceptional case
         return netCashDiff
-
-    for c in certificates:
+    
+    for c in certificates: # O(N), N - number of certificates
         purchaseDay = datetime.fromtimestamp(c.getPurchaseTimestamp()).date()
         if purchaseDay not in netCashDiff:
             netCashDiff[purchaseDay] = 0
-        netCashDiff[purchaseDay] -= c.getPurchasePrice()
+        netCashDiff[purchaseDay] -= c.getPurchasePrice() # spending cash
         if c.getStatus() == "OPEN":
             continue
         saleDay = datetime.fromtimestamp(c.getSaleTimestamp()).date()
         if saleDay not in netCashDiff:
             netCashDiff[saleDay] = 0
-        netCashDiff[saleDay] += c.getSalePrice()
+        netCashDiff[saleDay] += c.getSalePrice() # earning cash
 
-    netCash: dict[date, float] = {}
-
+    netCash: dict[date, float] = {} # the result dict
     start = min(netCashDiff)
     end = date.today()
 
     day = start
-    netCashNow = 0
+    netCashNow = 0 # current cash balance
 
-    while day <= end:
+    while day <= end: # O(M), M - number of days covered
         if day in netCashDiff:
-            netCashNow += netCashDiff[day]
-        netCash[day] = netCashNow
+            netCashNow += netCashDiff[day] # change in cash balance
+        netCash[day] = netCashNow # saving the result
         day += timedelta(days=1)
 
     netCashTimestamps = []
-    for d in netCash:
+    for d in netCash: # dict to list
         timestamp = int(datetime.combine(d, datetime.min.time()).timestamp())
         netCashTimestamps.append({"timestamp": timestamp, "value": round(netCash[d], 2)})
 
     return netCashTimestamps
 
 def calculateHighestAndLowestReturnStocks(certificates: list[StockCertificate]):
-    profit: dict[int, float] = {}
-    investment: dict[int, float] = {}
+    profit: dict[int, float] = {} # profit by stock
+    investment: dict[int, float] = {} # investment by stock
 
     stockManager = StockManager()
 
-    for c in certificates:
+    for c in certificates: # O(N), N - number of certificates
         if c.getStockId() not in investment or c.getStockId() not in profit:
             investment[c.getStockId()] = 0
             profit[c.getStockId()] = 0
@@ -176,7 +178,7 @@ def calculateHighestAndLowestReturnStocks(certificates: list[StockCertificate]):
 
     highest = -1
     lowest = -1
-    for i in profit:
+    for i in profit: # O(K), K - number of stocks
         if highest == -1:
             highest = i
             lowest = i
@@ -197,6 +199,7 @@ def calculateHighestAndLowestReturnStocks(certificates: list[StockCertificate]):
     return highestReturnStock, lowestReturnStock
 
 def analyzeCertificates(certificates: list[StockCertificate]):
+    # calculates various measurements based on the certificates
     highestReturn, lowestReturn = calculateHighestAndLowestReturnStocks(certificates)
 
     result = {

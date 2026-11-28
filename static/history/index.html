@@ -56,7 +56,7 @@
         }
 
         const ctx = document.getElementById("chart");
-        const chart = new Chart(ctx, {
+        const chart = new Chart(ctx, { // create a empty chart when loading page
             type: "line",
             data: { datasets: [{ label: "Price" }] },
             options: {
@@ -66,15 +66,15 @@
             }
         });
 
-        async function show(ticker, interval) {
+        async function show(ticker, interval) { // when called download prices and display on the chart
             const response = await fetch("/api/history?ticker=" + ticker + "&interval=" + interval);
-            if (response.status == 404) {
+            if (response.status == 404) { // handling errors
                 document.getElementById("error").innerText = "Stock not found";
             } else if (response.status == 500) {
                 document.getElementById("error").innerText = "Internal server error";
             } else {
                 const data = await response.json();
-                chart.data.labels = data.prices.map(p => {
+                chart.data.labels = data.prices.map(p => { // formatting data for the chart
                     return new Date(p.timestamp * 1000).toLocaleString("en-GB", {
                         day: "2-digit",
                         month: "short",

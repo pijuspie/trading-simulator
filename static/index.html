@@ -50,10 +50,10 @@
 
     <template id="stockRow">
         <tr class="stock">
-            <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
+            <td><!-- Ticker --></td>
+            <td><!-- Stock name --></td>
+            <td><!-- Change --></td>
+            <td><!-- Price --></td>
             <td class="linkColumn"><a href="">Inspect</a></td>
         </tr>
     </template>
@@ -77,12 +77,11 @@
         }
 
         async function downloadStocks() {
-            const response = await fetch("/api/stocks");
+            const response = await fetch("/api/stocks"); // download prices from the server
             const stocks = await response.json();
-
             const container = document.getElementById("stocks");
             const template = document.getElementById("stockRow");
-            stocks.forEach(stock => {
+            stocks.forEach(stock => { // transforms each stock with price into a table row
                 const newRow = template.content.cloneNode(true);
                 const cells = newRow.children[0].children;
                 cells[0].textContent = stock.ticker;

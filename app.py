@@ -293,38 +293,41 @@ def post_buy_stock():
 
 @app.post("/api/sell")
 def post_sell_stock():
-    id = session.get("userId")
+    id = session.get("userId") # 1. verify user
     if id is None:
         return "Unauthorized", 401
-
+    
     credentials = request.get_json()
-    certificateId = credentials["certificateId"]
-
-    if certificateId is None or certificateId == "":
-        return "Internal server error", 500
+    if type(credentials) is not dict:
+        return "Certificate ID must be an integer", 400
+    
+    certificateId = credentials.get("certificateId") # 2. get certificateId
+    if type(certificateId) is not int:
+        if type(certificateId) is not str or not certificateId.isdecimal():
+            return "Certificate ID must be an integer", 400
+    
     certificateId = int(certificateId)
-
     userManager = UserManager()
     certificate = userManager.getStockCertificate(certificateId)
 
-    if certificate is None:
+    if certificate is None: # 3. check if certificate exists
         userManager.closeDB()
-        return "Internal server error", 500
-
-    if certificate.getStatus() == "CLOSED":
-        userManager.closeDB()
-        return "The certificate is closed", 403
-
-    if certificate.getUserId() != id:
+        return "Certificate not found", 404
+    
+    if certificate.getUserId() != id: # 4. check the owner
         userManager.closeDB()
         return "User is not the owner of the certificate", 403
-
-    stockManager = StockManager()
+    
+    if certificate.getStatus() == "CLOSED": # 5. check certificate status
+        userManager.closeDB()
+        return "The certificate is already closed", 409
+    
+    stockManager = StockManager() # 6. get current value
     price = stockManager.getPriceNow(certificate.getStockId()).getPrice()
     value = price * certificate.getQuantity()
-    stockManager.closeDB()
 
-    userManager.closeStockCertificate(certificateId, value)
+    stockManager.closeDB()
+    userManager.closeStockCertificate(certificateId, value) # 7. close certificate
     userManager.closeDB()
     
     return "Transaction successful", 200  
