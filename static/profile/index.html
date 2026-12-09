@@ -32,12 +32,19 @@
                 <label>Email</label>
                 <input id="email" type="email" readonly class="block" />
             </form>
+            <button type="button" onclick="deleteAccount()">Delete account</button>
         </div>
     </main>
 
     <script>
         async function logout() {
             fetch("/api/logout")
+                .then(() => window.location.href = "/")
+                .catch(error => console.log(error));
+        }
+
+        async function deleteAccount() {
+            fetch("/api/userdelete")
                 .then(() => window.location.href = "/")
                 .catch(error => console.log(error));
         }

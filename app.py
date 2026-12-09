@@ -7,28 +7,29 @@ import analytics
 
 STATIC = "static"
 
-app = Flask(__name__, static_folder=STATIC)
-app.secret_key = "abra ka dabra"
+app = Flask(__name__, static_folder=STATIC) # static file serving
+app.secret_key = "v4M6xdlDes" # used for client-server sessions
 
 @app.get("/api/stocks")
-def get_stocks():
+def get_stocks(): # get a list of stocks and their current prices
     stockManager = StockManager() 
 
-    stocks = stockManager.getStocks()
+    stocks = stockManager.getStocks() # getting current and 1 week old prices
     prices = [stockManager.getPriceNow(s.getId()).getPrice() for s in stocks]
+    pricesBefore = [stockManager.getPrices(s.getId(), "1week")[0].getPrice() for s in stocks]
 
     stockManager.closeDB()
 
     jsonObject = []
     for i in range(len(stocks)):
         s = stocks[i]
-        jsonObject.append({"name": s.getName(), "ticker": s.getTicker(), "price": round(prices[i], 2), "change": round(float(0), 2)})
+        jsonObject.append({"name": s.getName(), "ticker": s.getTicker(), "price": round(prices[i], 2), "change": round(float(prices[i]/pricesBefore[i]*100-100), 2)})
 
     return jsonify(jsonObject)
 
 
-@app.get("/api/stock")
-def get_stock():
+@app.get("/api/stock") 
+def get_stock(): # get a stock information and current price
     ticker = request.args.get("ticker")
     if ticker is None:
         return "Internal server error", 500
@@ -47,7 +48,7 @@ def get_stock():
     return jsonify(jsonObject), 200
 
 @app.get("/api/history")
-def get_stock_history():
+def get_stock_history(): # get the stock price history
     ticker = request.args.get("ticker")
     interval = request.args.get("interval")
     if ticker is None or interval is None:
@@ -75,12 +76,12 @@ def get_stock_history():
     return jsonify(jsonObject)
 
 @app.get("/api/status")
-def get_status():
+def get_status(): # check if user is logged in
     userId = session.get("userId")
     return jsonify({ "loggedIn": userId is not None}), 200
     
 @app.post("/api/login")
-def post_login():
+def post_login(): # log in user using username and password
     credentials = request.get_json()
     username = credentials["username"]
     password = credentials["password"]
@@ -98,18 +99,24 @@ def post_login():
     return "Successfully logged in", 200
 
 @app.post("/api/signup")
-def post_signup():
+def post_signup(): # sign up user using username, email and password
     credentials = request.get_json()
     username = credentials["username"]
     email = credentials["email"]
     password = credentials["password"]
+
+    if username == "" or email == "":
+        return "Invalid username or email", 400
+
+    if len(password) < 5:
+        return "Password too short", 400
 
     userManager = UserManager() 
     if userManager.checkIfUserExists(username, email):
         userManager.closeDB()
         return "Username or email already exists", 409
 
-    passwordHash = generate_password_hash(password)
+    passwordHash = generate_password_hash(password) # store only a hash of the password
     userManager.addUser(username, email, passwordHash)
     user = userManager.getUser(username)
     userManager.closeDB()
@@ -120,12 +127,25 @@ def post_signup():
     return "Successfully signed up", 200      
 
 @app.get("/api/logout")
-def get_logout():
+def get_logout(): # log out user
     session.pop("userId", None)
     return "Successfully logged out", 200      
 
+@app.get("/api/userdelete")
+def post_delete_user(): # delete user
+    id = session.get("userId")
+    if id is None:
+        return "Unauthorized", 401
+
+    userManager = UserManager()
+    userManager.removeUser(id)
+    userManager.closeDB()
+    session.pop("userId", None)
+
+    return "User successfully deleted", 200   
+
 @app.get("/api/profile")
-def get_profile():
+def get_profile(): # get profile details of the user
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -137,7 +157,7 @@ def get_profile():
     return jsonify(jsonObject), 200      
 
 @app.get("/api/projects")
-def get_projects():
+def get_projects(): # get a list of names and sizes of projects where the user is in
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -160,7 +180,7 @@ def get_projects():
     return jsonify(jsonObject), 200
 
 @app.get("/api/project")
-def get_project():
+def get_project(): # get project details by id
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -181,7 +201,7 @@ def get_project():
 
     stockManager = StockManager()
 
-    for c in certificates:
+    for c in certificates: # calculate project balance and add the list of stock certificates
         if c.getStatus() == "CLOSED":
             continue
 
@@ -211,7 +231,7 @@ def get_project():
     return jsonify(jsonObject), 200
 
 @app.post("/api/newproject")
-def post_new_project():
+def post_new_project(): # create new project using name and initial balance
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -245,7 +265,7 @@ def post_new_project():
     return jsonify({"projectId": project.getId()}), 200  
 
 @app.post("/api/buy")
-def post_buy_stock():
+def post_buy_stock(): # buy a stock by project id, ticker, and quantity
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -292,7 +312,7 @@ def post_buy_stock():
     return "Transaction successful", 200  
 
 @app.post("/api/sell")
-def post_sell_stock():
+def post_sell_stock(): # sell stock certificate by id
     id = session.get("userId") # 1. verify user
     if id is None:
         return "Unauthorized", 401
@@ -327,13 +347,16 @@ def post_sell_stock():
     value = price * certificate.getQuantity()
 
     stockManager.closeDB()
-    userManager.closeStockCertificate(certificateId, value) # 7. close certificate
+    success = userManager.closeStockCertificate(certificateId, value) # 7. close certificate
     userManager.closeDB()
+
+    if not success:
+        return "The certificate is already closed", 409
     
     return "Transaction successful", 200  
 
 @app.post("/api/addmember")
-def post_add_member():
+def post_add_member(): # add a project member by project id and user name
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -358,7 +381,7 @@ def post_add_member():
     return "Member added successfully", 200  
 
 @app.post("/api/removemember")
-def post_remove_member():
+def post_remove_member(): # remove member by user id and project id
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -380,7 +403,7 @@ def post_remove_member():
     certificates = userManager.getStockCertificates(projectId)
     stockManager = StockManager()
 
-    for c in certificates:
+    for c in certificates: # close user owned certificates
         if c.getStatus() == "CLOSED":
             continue
         price = stockManager.getPriceNow(c.getStockId()).getPrice()
@@ -392,7 +415,7 @@ def post_remove_member():
     return "Member added successfully", 200  
 
 @app.get("/api/member")
-def get_member_statistics():
+def get_member_statistics(): # get all member statistics
     id = session.get("userId")
     if id is None:
         return "Unauthorized", 401
@@ -435,11 +458,11 @@ def get_member_statistics():
     return jsonify(jsonObject), 200  
 
 @app.route("/")
-def home():
+def home(): # redirect to home
     return send_from_directory(STATIC, "index.html")
 
 @app.route("/<path:path>")
-def serve_static(path):
+def serve_static(path): # serve static files
     fullPath = os.path.join(STATIC, path)
     if os.path.isfile(fullPath):
         return send_from_directory(STATIC, path)

@@ -5,13 +5,13 @@ PATH = "database.db"
 class Database:
     def __init__(self):
         self.connection = sqlite3.connect(PATH)
-        self.connection.execute("PRAGMA foreign_keys = ON;")
+        self.connection.execute("PRAGMA foreign_keys = ON;") # turn on foreign key check
         self.cursor = self.connection.cursor()
 
     def close(self):
         self.connection.close()
 
-def initialize():
+def initialize(): # create used tables
     db = Database()
 
     db.cursor.execute("""

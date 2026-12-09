@@ -142,12 +142,12 @@ class UserManager:
         user = self.__db.cursor.fetchone()
         return user is not None
 
-    def getUsers(self, projectId: int):
+    def getUsers(self, projectId: int): # get a list of users in the project by id
         self.__db.cursor.execute("SELECT userId FROM UserProject WHERE projectId = ?;", (projectId,))
         users = self.__db.cursor.fetchall()
         return [int(user[0]) for user in users]
 
-    def getProjects(self, userId: int):
+    def getProjects(self, userId: int): # get a list of projects containing the user by id
         self.__db.cursor.execute("SELECT projectId FROM UserProject WHERE userId = ?;", (userId,))
         projects = self.__db.cursor.fetchall()
         return [int(project[0]) for project in projects]
@@ -163,6 +163,13 @@ class UserManager:
         self.__db.connection.commit()
 
     def closeStockCertificate(self, certificateId: int, salePrice: float):
+        saleTimestamp = int(datetime.now().timestamp()) 
+        self.__db.cursor.execute("UPDATE StockCertificate SET certificateStatus = ?, saleTimestamp = ?, salePrice = ? WHERE certificateId = ? AND certificateStatus = 'OPEN';", ("CLOSED", saleTimestamp, salePrice, certificateId))
+        if self.__db.cursor.rowcount == 0: # if the certificate was not closed, cancel transaction
+            self.__db.connection.rollback()
+            return False
+
+        # add profit to the project balance
         self.__db.cursor.execute("""
             UPDATE Project
             SET balance = balance + ?
@@ -172,16 +179,15 @@ class UserManager:
                 WHERE certificateId = ?
             );
         """, (salePrice, certificateId))
-        saleTimestamp = int(datetime.now().timestamp())
-        self.__db.cursor.execute("UPDATE StockCertificate SET certificateStatus = ?, saleTimestamp = ?, salePrice = ? WHERE certificateId = ?;", ("CLOSED", saleTimestamp, salePrice, certificateId))
         self.__db.connection.commit()
+        return True
 
     def getStockCertificates(self, projectId):
         self.__db.cursor.execute("SELECT certificateId, userId, projectId, stockId, quantity, purchasePrice, purchaseTimestamp, certificateStatus, salePrice, saleTimestamp FROM StockCertificate WHERE projectId = ?;", (projectId,))
         certificates = self.__db.cursor.fetchall()
         return [StockCertificate(int(c[0]), int(c[1]), int(c[2]), int(c[3]), float(c[4]), float(c[5]), int(c[6]), str(c[7]), float(c[8]), int(c[9])) for c in certificates]
 
-    def getStockCertificate(self, certificateId):
+    def getStockCertificate(self, certificateId): # get stock certificate by id
         self.__db.cursor.execute("SELECT certificateId, userId, projectId, stockId, quantity, purchasePrice, purchaseTimestamp, certificateStatus, salePrice, saleTimestamp FROM StockCertificate WHERE certificateId = ?;", (certificateId,))
         c = self.__db.cursor.fetchone()
         if c is None:

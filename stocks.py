@@ -16,27 +16,27 @@ class StockManager:
         self.__db.cursor.execute("DELETE FROM Stock WHERE stockId = ?;", (id,))
         self.__db.connection.commit()
 
-    def getStocks(self):
+    def getStocks(self): # get a full list of stocks
         self.__db.cursor.execute("SELECT stockId, stockName, stockTicker FROM Stock;")
         stocks = self.__db.cursor.fetchall()
         stocks = [Stock(int(x[0]), str(x[1]), str(x[2])) for x in stocks]
         return stocks
 
-    def getStockByTicker(self, ticker: str):
+    def getStockByTicker(self, ticker: str): # get a stock by ticker
         self.__db.cursor.execute("SELECT stockId, stockName, stockTicker FROM Stock WHERE stockTicker = ?;", (ticker,))
         stock = self.__db.cursor.fetchone()
         if stock is None:
             return None
         return Stock(int(stock[0]), str(stock[1]), str(stock[2]))
 
-    def getStock(self, id: int):
+    def getStock(self, id: int): # get a stock by id
         self.__db.cursor.execute("SELECT stockId, stockName, stockTicker FROM Stock WHERE stockId = ?;", (id,))
         stock = self.__db.cursor.fetchone()
         if stock is None:
             return None
         return Stock(int(stock[0]), str(stock[1]), str(stock[2]))
 
-    def updatePrices(self):
+    def updatePrices(self): # downloads prices from the market and stores in the database
         print("Updating stock prices")
 
         self.__db.cursor.execute("""
@@ -63,14 +63,14 @@ class StockManager:
 
         self.__db.connection.commit()
 
-    def getPriceNow(self, id: int):
+    def getPriceNow(self, id: int): # get a current price of the stock by id
         self.__db.cursor.execute("SELECT timestamp, price FROM StockPrice WHERE stockId = ? ORDER BY timestamp DESC LIMIT 1;", (id,))
         price = self.__db.cursor.fetchone()
         if price is None:
             return StockPrice(0, id, 0)
         return StockPrice(int(price[0]), id, float(price[1]))
 
-    def getPrices(self, id: int, interval: str):
+    def getPrices(self, id: int, interval: str): # get stock prices by id, interval length determines timestamp frequency
         start = datetime.now()
         minutes = 5
 
@@ -119,7 +119,7 @@ class StockManager:
     def closeDB(self):
         self.__db.close()
 
-def initialize():
+def initialize(): # add hardcoded stocks to the database
     sm = StockManager()
     sm.addStock("Apple Inc.", "AAPL")
     sm.addStock("Microsoft Corporation", "MSFT")
